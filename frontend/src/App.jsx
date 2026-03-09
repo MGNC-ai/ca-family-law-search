@@ -310,20 +310,36 @@ const PROCESS_FLOW = [
   },
 ];
 
+const TRACKS = [
+  {
+    id: "new_case",
+    label: "Opening a New Case",
+    desc: "File a petition to start a new family law case",
+    allowedCaseTypes: ["dissolution_family","dv","parentage","name_change"],
+    allowedActions:   ["initiatory","dvpa"],
+  },
+  {
+    id: "existing_case",
+    label: "Filing in an Existing Case",
+    desc: "File a motion, order, or other document in a case already open",
+    allowedCaseTypes: ["dissolution_family","child_custody","visitation",
+                       "child_support","spousal_support","property","dv","parentage","mediation","name_change"],
+    allowedActions:   ["rfo","stipulation","dvpa","mediation_action","trial","judgment"],
+  },
+];
+
 const ACTION_TYPES = [
-  { id: "initiatory",      label: "Initiatory Pleading",         desc: "Petition, Summons, and required forms to open the case",              flowNodes: ["filing"] },
-  { id: "rfo",             label: "Request for Order (RFO)",      desc: "Temporary orders for custody, support, or property",                  flowNodes: ["rfo","conferences"] },
-  { id: "stipulation",     label: "Stipulation / Agreement",      desc: "Agreed-upon orders submitted jointly without a contested hearing",    flowNodes: ["stipulation"] },
-  { id: "dvpa",            label: "DVPA / Emergency Order",       desc: "Domestic violence prevention or emergency protective orders",         flowNodes: ["dvpa","emergency_hearing"] },
-  { id: "mediation_action",label: "Mediation & ADR",              desc: "Custody mediation or alternative dispute resolution referral",        flowNodes: ["mediation_step","conferences"] },
-  { id: "trial",           label: "Trial",                        desc: "Contested trial proceedings and trial readiness conference",          flowNodes: ["trial"] },
-  { id: "judgment",        label: "Judgment",                     desc: "Contested, stipulated, or default final judgment",                    flowNodes: ["judgment"] },
+  { id: "initiatory",      label: "Initiatory Pleading",         desc: "Petition, Summons, and required forms to open the case",              flowNodes: ["filing"],                          forCaseTypes: ["dissolution_family","dv","parentage","name_change"] },
+  { id: "rfo",             label: "Request for Order (RFO)",      desc: "Temporary orders for custody, support, or property",                  flowNodes: ["rfo","conferences"],               forCaseTypes: ["dissolution_family","child_custody","visitation","child_support","spousal_support","property","dv","parentage"] },
+  { id: "stipulation",     label: "Stipulation / Agreement",      desc: "Agreed-upon orders submitted jointly without a contested hearing",    flowNodes: ["stipulation"],                     forCaseTypes: ["dissolution_family","child_custody","visitation","child_support","spousal_support","property","parentage"] },
+  { id: "dvpa",            label: "DVPA / Emergency Order",       desc: "Domestic violence prevention or emergency protective orders",         flowNodes: ["dvpa","emergency_hearing"],         forCaseTypes: ["dv","dissolution_family","parentage","child_custody"] },
+  { id: "mediation_action",label: "Mediation & ADR",              desc: "Custody mediation or alternative dispute resolution referral",        flowNodes: ["mediation_step","conferences"],     forCaseTypes: ["dissolution_family","child_custody","visitation","parentage"] },
+  { id: "trial",           label: "Trial",                        desc: "Contested trial proceedings and trial readiness conference",          flowNodes: ["trial"],                           forCaseTypes: ["dissolution_family","child_custody","visitation","child_support","spousal_support","property","dv","parentage"] },
+  { id: "judgment",        label: "Judgment",                     desc: "Contested, stipulated, or default final judgment",                    flowNodes: ["judgment"],                        forCaseTypes: ["dissolution_family","child_custody","child_support","spousal_support","property","parentage"] },
 ];
 
 const CASE_TYPES = [
-  { id: "dissolution",      label: "Dissolution of Marriage",   keywords: ["dissolution","divorce","marital","marriage","domestic partner"] },
-  { id: "legal_separation", label: "Legal Separation",          keywords: ["legal separation","separation"] },
-  { id: "nullity",          label: "Nullity / Annulment",       keywords: ["nullity","annulment","void"] },
+  { id: "dissolution_family", label: "Dissolution / Legal Separation / Nullity", desc: "Select this option for any of these — check the appropriate box on FL-100 when filing.", keywords: ["dissolution","divorce","marital","marriage","domestic partner","legal separation","separation","nullity","annulment","void"] },
   { id: "child_custody",    label: "Child Custody",             keywords: ["custody","child custody","legal custody","physical custody","parenting plan"] },
   { id: "visitation",       label: "Child Visitation",          keywords: ["visitation","parenting time","supervised visitation"] },
   { id: "child_support",    label: "Child Support",             keywords: ["child support","DCSS","support order","support commissioner"] },
@@ -398,15 +414,17 @@ function Flowchart({ litNodes }) {
 }
 
 // ─── Step wizard ──────────────────────────────────────────────────────────────
-function WizardHeader({ step, county, caseType, action, onEdit, onReset }) {
+function WizardHeader({ step, county, track, caseType, action, onEdit, onReset }) {
   const packet = action ? PACKETS[action.id] : null;
   let title, meta, desc, showBack, showReset;
   if (step === 1) {
     title = "California Family Law"; meta = "Local Rules Reference"; showBack = false; showReset = false;
   } else if (step === 2) {
-    title = county?.name || "County"; meta = "Select case type"; showBack = true; showReset = false;
+    title = county?.name || "County"; meta = "New case or existing case?"; showBack = true; showReset = false;
   } else if (step === 3) {
-    title = caseType?.label || "Case Type"; meta = `${county?.name} Superior Court`; showBack = true; showReset = false;
+    title = track?.label || "Case Track"; meta = `${county?.name} Superior Court`; showBack = true; showReset = false;
+  } else if (step === 4) {
+    title = caseType?.label || "Case Type"; meta = `${track?.label} · ${county?.name} Superior Court`; showBack = true; showReset = false;
   } else {
     title = packet?.title || `${action?.label} Packet`;
     meta = `${caseType?.label} · ${county?.name} Superior Court`;
@@ -453,20 +471,36 @@ function Step1({ counties, onSelect }) {
 function Step2({ onSelect }) {
   return (
     <div className="form-step">
-      <p className="form-step__q">What type of family law case?</p>
+      <p className="form-step__q">Are you opening a new case or filing in an existing case?</p>
       <div className="option-list">
-        {CASE_TYPES.map(ct => <OptionCard key={ct.id} label={ct.label} onClick={() => onSelect(ct)} />)}
+        {TRACKS.map(t => <OptionCard key={t.id} label={t.label} desc={t.desc} onClick={() => onSelect(t)} />)}
       </div>
     </div>
   );
 }
 
-function Step3({ onSelect }) {
+function Step3({ track, onSelect }) {
+  const allowed = CASE_TYPES.filter(ct => track?.allowedCaseTypes.includes(ct.id));
+  return (
+    <div className="form-step">
+      <p className="form-step__q">What type of family law case?</p>
+      <div className="option-list">
+        {allowed.map(ct => <OptionCard key={ct.id} label={ct.label} onClick={() => onSelect(ct)} />)}
+      </div>
+    </div>
+  );
+}
+
+function Step4({ track, caseType, onSelect }) {
+  const allowed = ACTION_TYPES.filter(a =>
+    track?.allowedActions.includes(a.id) &&
+    a.forCaseTypes.includes(caseType?.id)
+  );
   return (
     <div className="form-step">
       <p className="form-step__q">What type of action are you filing?</p>
       <div className="option-list">
-        {ACTION_TYPES.map(a => <OptionCard key={a.id} label={a.label} desc={a.desc} onClick={() => onSelect(a)} />)}
+        {allowed.map(a => <OptionCard key={a.id} label={a.label} desc={a.desc} onClick={() => onSelect(a)} />)}
       </div>
     </div>
   );
@@ -586,6 +620,7 @@ export default function App() {
   const [loading, setLoading]   = useState(true);
   const [step, setStep]         = useState(1);
   const [county, setCounty]     = useState(null);
+  const [track, setTrack]       = useState(null);
   const [caseType, setCaseType] = useState(null);
   const [action, setAction]     = useState(null);
 
@@ -598,12 +633,14 @@ export default function App() {
   }, []);
 
   const handleCounty  = c  => { setCounty(c);   setStep(2); };
-  const handleCase    = ct => { setCaseType(ct); setStep(3); };
-  const handleAction  = a  => { setAction(a);    setStep(4); };
+  const handleTrack   = t  => { setTrack(t);    setStep(3); };
+  const handleCase    = ct => { setCaseType(ct); setStep(4); };
+  const handleAction  = a  => { setAction(a);    setStep(5); };
   const handleEdit    = n  => {
-    if (n <= 1) { setCounty(null);  setCaseType(null); setAction(null); setStep(1); }
-    if (n === 2) {                   setCaseType(null); setAction(null); setStep(2); }
-    if (n === 3) {                                      setAction(null); setStep(3); }
+    if (n <= 1) { setCounty(null); setTrack(null); setCaseType(null); setAction(null); setStep(1); }
+    if (n === 2) {                  setTrack(null); setCaseType(null); setAction(null); setStep(2); }
+    if (n === 3) {                                  setCaseType(null); setAction(null); setStep(3); }
+    if (n === 4) {                                                     setAction(null); setStep(4); }
   };
 
   const litNodes = new Set(action?.flowNodes || []);
@@ -626,14 +663,15 @@ export default function App() {
           </div>
 
           <div className="right-pane">
-            <WizardHeader step={step} county={county} caseType={caseType} action={action} onEdit={handleEdit} onReset={() => handleEdit(1)} />
+            <WizardHeader step={step} county={county} track={track} caseType={caseType} action={action} onEdit={handleEdit} onReset={() => handleEdit(1)} />
             {step === 1 && <Step1 counties={counties} onSelect={handleCounty} />}
-            {step === 2 && <Step2 onSelect={handleCase} />}
-            {step === 3 && <Step3 onSelect={handleAction} />}
-            {step === 4 && (
+            {step === 2 && <Step2 onSelect={handleTrack} />}
+            {step === 3 && <Step3 track={track} onSelect={handleCase} />}
+            {step === 4 && <Step4 track={track} caseType={caseType} onSelect={handleAction} />}
+            {step === 5 && (
               <PacketResults
                 county={county} caseType={caseType} action={action}
-                allRules={allRules} onReset={() => handleEdit(1)} onBack={() => handleEdit(3)}
+                allRules={allRules} onReset={() => handleEdit(1)} onBack={() => handleEdit(4)}
               />
             )}
           </div>
