@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 
 const API = "/api";
 
@@ -414,94 +414,129 @@ function Flowchart({ litNodes }) {
 }
 
 // ─── Step wizard ──────────────────────────────────────────────────────────────
-function WizardHeader({ step, county, track, caseType, action, onEdit, onReset }) {
+function ResultHeader({ county, caseType, action, onBack }) {
   const packet = action ? PACKETS[action.id] : null;
-  let title, meta, desc, showBack, showReset;
-  if (step === 1) {
-    title = "California Family Law"; meta = "Local Rules Reference"; showBack = false; showReset = false;
-  } else if (step === 2) {
-    title = county?.name || "County"; meta = "New case or existing case?"; showBack = true; showReset = false;
-  } else if (step === 3) {
-    title = track?.label || "Case Track"; meta = `${county?.name} Superior Court`; showBack = true; showReset = false;
-  } else if (step === 4) {
-    title = caseType?.label || "Case Type"; meta = `${track?.label} · ${county?.name} Superior Court`; showBack = true; showReset = false;
-  } else {
-    title = packet?.title || `${action?.label} Packet`;
-    meta = `${caseType?.label} · ${county?.name} Superior Court`;
-    desc = packet?.description;
-    showBack = true; showReset = true;
-  }
   return (
     <div className="packet__header">
       <div>
-        <h2 className="packet__title">{title}</h2>
-        <p className="packet__meta">{meta}</p>
-        {desc && <p className="packet__desc">{desc}</p>}
+        <h2 className="packet__title">{packet?.title || `${action?.label} Packet`}</h2>
+        <p className="packet__meta">{caseType?.label} &nbsp;·&nbsp; {county?.name} Superior Court</p>
+        {packet?.description && <p className="packet__desc">{packet.description}</p>}
       </div>
-      {(showBack || showReset) && (
-        <div className="packet__header-btns">
-          {showBack && <button className="back-btn" onClick={() => onEdit(step - 1)}>← Back</button>}
-          {showReset && <button className="reset-btn" onClick={onReset}>Start Over</button>}
+      <div className="packet__header-btns">
+        <button className="back-btn" onClick={onBack}>← Change</button>
+      </div>
+    </div>
+  );
+}
+
+function IntakeForm({ counties, onSubmit }) {
+  const [countySearch, setCountySearch] = React.useState("");
+  const [county, setCounty]             = React.useState(null);
+  const [trackId, setTrackId]           = React.useState("");
+  const [caseTypeId, setCaseTypeId]     = React.useState("");
+  const [actionId, setActionId]         = React.useState("");
+
+  const track    = TRACKS.find(t => t.id === trackId) || null;
+  const caseType = CASE_TYPES.find(ct => ct.id === caseTypeId) || null;
+  const action   = ACTION_TYPES.find(a => a.id === actionId) || null;
+
+  const filteredCounties = counties.filter(c =>
+    c.name.toLowerCase().includes(countySearch.toLowerCase())
+  );
+  const allowedCaseTypes = track
+    ? CASE_TYPES.filter(ct => track.allowedCaseTypes.includes(ct.id))
+    : [];
+  const allowedActions = (track && caseType)
+    ? ACTION_TYPES.filter(a => track.allowedActions.includes(a.id) && a.forCaseTypes.includes(caseType.id))
+    : [];
+
+  const canSubmit = county && track && caseType && action;
+  const handleTrack    = (id) => { setTrackId(id); setCaseTypeId(""); setActionId(""); };
+  const handleCaseType = (id) => { setCaseTypeId(id); setActionId(""); };
+
+  return (
+    <div className="intake-form">
+      <div className="intake-form__field">
+        <label className="intake-form__label">County</label>
+        {county ? (
+          <div className="intake-form__selected" onClick={() => { setCounty(null); setCountySearch(""); }}>
+            {county.name} Superior Court <span className="intake-form__change">change</span>
+          </div>
+        ) : (
+          <>
+            <input
+              className="intake-form__input"
+              placeholder="Search county…"
+              value={countySearch}
+              onChange={e => setCountySearch(e.target.value)}
+              autoFocus
+            />
+            {countySearch.length > 0 && (
+              <div className="intake-form__dropdown">
+                {filteredCounties.length > 0
+                  ? filteredCounties.map(c => (
+                      <div key={c.slug} className="intake-form__option" onClick={() => { setCounty(c); setCountySearch(""); }}>
+                        {c.name}
+                      </div>
+                    ))
+                  : <div className="intake-form__option intake-form__option--empty">No counties found</div>
+                }
+              </div>
+            )}
+          </>
+        )}
+      </div>
+
+      {county && (
+        <div className="intake-form__field">
+          <label className="intake-form__label">Filing Type</label>
+          <div className="intake-form__track-group">
+            {TRACKS.map(t => (
+              <button
+                key={t.id}
+                className={`intake-form__track-btn${trackId === t.id ? " intake-form__track-btn--active" : ""}`}
+                onClick={() => handleTrack(t.id)}
+              >
+                <span className="intake-form__track-label">{t.label}</span>
+                <span className="intake-form__track-desc">{t.desc}</span>
+              </button>
+            ))}
+          </div>
         </div>
       )}
-    </div>
-  );
-}
 
-function OptionCard({ label, desc, onClick }) {
-  return (
-    <button className="option-card" onClick={onClick}>
-      <span className="option-card__label">{label}</span>
-      {desc && <span className="option-card__desc">{desc}</span>}
-    </button>
-  );
-}
+      {track && (
+        <div className="intake-form__field">
+          <label className="intake-form__label">Case Type</label>
+          <select className="intake-form__select" value={caseTypeId} onChange={e => handleCaseType(e.target.value)}>
+            <option value="">— Select case type —</option>
+            {allowedCaseTypes.map(ct => (
+              <option key={ct.id} value={ct.id}>{ct.label}</option>
+            ))}
+          </select>
+          {caseType?.desc && <p className="intake-form__hint">{caseType.desc}</p>}
+        </div>
+      )}
 
-function Step1({ counties, onSelect }) {
-  return (
-    <div className="form-step">
-      <p className="form-step__q">In which county is your case filed?</p>
-      <div className="option-list">
-        {counties.map(c => <OptionCard key={c.slug} label={c.name} desc={`${c.name} Superior Court`} onClick={() => onSelect(c)} />)}
-      </div>
-    </div>
-  );
-}
+      {caseType && (
+        <div className="intake-form__field">
+          <label className="intake-form__label">Action</label>
+          <select className="intake-form__select" value={actionId} onChange={e => setActionId(e.target.value)}>
+            <option value="">— Select action —</option>
+            {allowedActions.map(a => (
+              <option key={a.id} value={a.id}>{a.label}</option>
+            ))}
+          </select>
+          {action?.desc && <p className="intake-form__hint">{action.desc}</p>}
+        </div>
+      )}
 
-function Step2({ onSelect }) {
-  return (
-    <div className="form-step">
-      <p className="form-step__q">Are you opening a new case or filing in an existing case?</p>
-      <div className="option-list">
-        {TRACKS.map(t => <OptionCard key={t.id} label={t.label} desc={t.desc} onClick={() => onSelect(t)} />)}
-      </div>
-    </div>
-  );
-}
-
-function Step3({ track, onSelect }) {
-  const allowed = CASE_TYPES.filter(ct => track?.allowedCaseTypes.includes(ct.id));
-  return (
-    <div className="form-step">
-      <p className="form-step__q">What type of family law case?</p>
-      <div className="option-list">
-        {allowed.map(ct => <OptionCard key={ct.id} label={ct.label} onClick={() => onSelect(ct)} />)}
-      </div>
-    </div>
-  );
-}
-
-function Step4({ track, caseType, onSelect }) {
-  const allowed = ACTION_TYPES.filter(a =>
-    track?.allowedActions.includes(a.id) &&
-    a.forCaseTypes.includes(caseType?.id)
-  );
-  return (
-    <div className="form-step">
-      <p className="form-step__q">What type of action are you filing?</p>
-      <div className="option-list">
-        {allowed.map(a => <OptionCard key={a.id} label={a.label} desc={a.desc} onClick={() => onSelect(a)} />)}
-      </div>
+      {canSubmit && (
+        <button className="intake-form__submit" onClick={() => onSubmit({ county, track, caseType, action })}>
+          Show Packet →
+        </button>
+      )}
     </div>
   );
 }
@@ -615,14 +650,10 @@ function PacketResults({ county, caseType, action, allRules, onReset, onBack }) 
 
 // ─── App ──────────────────────────────────────────────────────────────────────
 export default function App() {
-  const [allRules, setAllRules] = useState([]);
-  const [counties, setCounties] = useState([]);
-  const [loading, setLoading]   = useState(true);
-  const [step, setStep]         = useState(1);
-  const [county, setCounty]     = useState(null);
-  const [track, setTrack]       = useState(null);
-  const [caseType, setCaseType] = useState(null);
-  const [action, setAction]     = useState(null);
+  const [allRules, setAllRules]   = useState([]);
+  const [counties, setCounties]   = useState([]);
+  const [loading, setLoading]     = useState(true);
+  const [result, setResult]       = useState(null); // { county, track, caseType, action }
 
   useEffect(() => {
     Promise.all([
@@ -632,18 +663,7 @@ export default function App() {
       .finally(() => setLoading(false));
   }, []);
 
-  const handleCounty  = c  => { setCounty(c);   setStep(2); };
-  const handleTrack   = t  => { setTrack(t);    setStep(3); };
-  const handleCase    = ct => { setCaseType(ct); setStep(4); };
-  const handleAction  = a  => { setAction(a);    setStep(5); };
-  const handleEdit    = n  => {
-    if (n <= 1) { setCounty(null); setTrack(null); setCaseType(null); setAction(null); setStep(1); }
-    if (n === 2) {                  setTrack(null); setCaseType(null); setAction(null); setStep(2); }
-    if (n === 3) {                                  setCaseType(null); setAction(null); setStep(3); }
-    if (n === 4) {                                                     setAction(null); setStep(4); }
-  };
-
-  const litNodes = new Set(action?.flowNodes || []);
+  const litNodes = new Set(result?.action?.flowNodes || []);
 
   return (
     <div className="app">
@@ -663,16 +683,29 @@ export default function App() {
           </div>
 
           <div className="right-pane">
-            <WizardHeader step={step} county={county} track={track} caseType={caseType} action={action} onEdit={handleEdit} onReset={() => handleEdit(1)} />
-            {step === 1 && <Step1 counties={counties} onSelect={handleCounty} />}
-            {step === 2 && <Step2 onSelect={handleTrack} />}
-            {step === 3 && <Step3 track={track} onSelect={handleCase} />}
-            {step === 4 && <Step4 track={track} caseType={caseType} onSelect={handleAction} />}
-            {step === 5 && (
-              <PacketResults
-                county={county} caseType={caseType} action={action}
-                allRules={allRules} onReset={() => handleEdit(1)} onBack={() => handleEdit(4)}
-              />
+            {result ? (
+              <>
+                <ResultHeader
+                  county={result.county} caseType={result.caseType} action={result.action}
+                  onBack={() => setResult(null)}
+                />
+                <PacketResults
+                  county={result.county} caseType={result.caseType} action={result.action}
+                  allRules={allRules}
+                  onReset={() => setResult(null)}
+                  onBack={() => setResult(null)}
+                />
+              </>
+            ) : (
+              <>
+                <div className="packet__header">
+                  <div>
+                    <h2 className="packet__title">California Family Law</h2>
+                    <p className="packet__meta">Local Rules Reference</p>
+                  </div>
+                </div>
+                <IntakeForm counties={counties} onSubmit={setResult} />
+              </>
             )}
           </div>
         </div>
